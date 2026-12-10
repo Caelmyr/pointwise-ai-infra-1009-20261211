@@ -31,6 +31,11 @@ class Packet:
     def key(self):
         return (self.ticket.worker, self.ordinal)
 
+    @property
+    def identity(self):
+        """Wire identity, including the lease and scale that produced the frame."""
+        return (self.ticket.worker, self.ticket.revision, self.ticket.scale, self.ordinal)
+
 
 def integer(value: Any, name: str, lower: int, upper: int) -> int:
     if type(value) is not int or not lower <= value <= upper:

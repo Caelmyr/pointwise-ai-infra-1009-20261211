@@ -1,5 +1,7 @@
 from ..capture.contracts import integer, label
+from ..errors import StaleBase
 from .contracts import Head
+from .commits import Commits
 from .journal import Journal
 
 
@@ -7,6 +9,7 @@ class Optimizer:
     def __init__(self, connection):
         self.connection = connection
         self.journal = Journal(connection)
+        self.commits = Commits(connection)
 
     def initialize(self, document):
         if not isinstance(document, dict):
@@ -28,18 +31,63 @@ class Optimizer:
             label(window, 'window') if window is not None else None,
         )
 
-    def apply(self, draft):
-        vector = draft.values
+    def receipt(self, name, window):
+        model = label(name, 'model')
+        window = label(window, 'window')
+        self.journal.load(model)
+        recorded = self.commits.receipt(model, window)
+        if recorded is None:
+            raise KeyError(f'window {window} has no delivery')
+        step = self.journal.step(model, recorded['revision'])
+        return {
+            'model': model,
+            'window': window,
+            'revision': recorded['revision'],
+            'receipt': recorded,
+            'history': step,
+            'state': self.journal.load(model).document(),
+        }
+
+    def apply(self, draft, request=None):
         window = draft.window
-        with self.connection:
-            self.connection.execute('BEGIN IMMEDIATE')
-            before = self.journal.load(window.model)
+        request = request or draft.evidence
+        self.connection.execute('BEGIN IMMEDIATE')
+        try:
+            model = window.model
+            existing = self.commits.receipt(model, window.key)
+            if existing is not None:
+                # The same window may deliver at most once. A repeat request
+                # (even after a lost reply and a restart) reads the original
+                # receipt and never advances weights, momentum or revision.
+                self.connection.execute('COMMIT')
+                return existing
+            previous = self.commits.find(model, request)
+            if previous is not None:
+                # The same delivery request is already recorded. Return the
+                # stored receipt so a lost reply can be retried idempotently.
+                self.connection.execute('COMMIT')
+                return previous
+            vector = draft.values
+            before = self.journal.load(model)
+            if before.revision != window.base:
+                raise StaleBase(
+                    f'window {window.key} expects base {window.base}, model is at revision {before.revision}'
+                )
             after = before.descend(vector, window.rate)
             report = {
-                'window': window.key, 'evidence': draft.evidence, 'before': before.revision,
+                'window': window.key, 'evidence': draft.evidence, 'request': request,
+                'base': window.base, 'before': before.revision, 'revision': after.revision,
                 'tokens': draft.mass.tokens, 'gradient': list(vector), 'head': after.document(),
             }
-            self.journal.save(after, window.key, draft.evidence, report)
+            self.journal.install(after, window.key, draft.evidence, request, report)
+            self.commits.remember(
+                model, window.key, window.base, draft.evidence, request, after.revision, report,
+            )
+            self.connection.execute('COMMIT')
+        except BaseException:
+            if self.connection.in_transaction:
+                self.connection.execute('ROLLBACK')
+            raise
         return report
 
     def score(self, name, rows):

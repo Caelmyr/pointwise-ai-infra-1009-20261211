@@ -1,5 +1,5 @@
 from ..capture.service import packet_counts, read_packets
-from ..leases.service import allocation_changes, reconcile
+from ..leases.service import allocation_changes, partition
 from ..limiter.service import compare_vectors, limit_mean
 from ..mass.service import comparison, contribution_report, normalization_report, reduce_packets
 from .contracts import Draft
@@ -12,6 +12,10 @@ class Drafts:
 
     def preview(self, key, frames):
         window, accepted, allocation = self._evidence(key, frames)
+        return self.build(window, accepted, allocation)
+
+    @staticmethod
+    def build(window, accepted, allocation):
         mass = reduce_packets(accepted, window.width)
         limited = limit_mean(mass, window.max_norm)
         return Draft(window, mass, limited, allocation, packet_evidence(window, accepted), packet_counts(accepted))
@@ -19,9 +23,7 @@ class Drafts:
     def _evidence(self, key, frames):
         window = self.leases.get(key)
         packets = read_packets(frames, window.width)
-        allocation = reconcile(window, packets)
-        rejected = {(record['worker'], record['ordinal']) for record in allocation['rejected']}
-        accepted = tuple(packet for packet in packets if packet.key not in rejected)
+        accepted, allocation = partition(window, packets)
         return window, accepted, allocation
 
     def compare(self, before_key, before_frames, after_key, after_frames):

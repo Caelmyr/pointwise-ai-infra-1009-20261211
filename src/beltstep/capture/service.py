@@ -8,16 +8,25 @@ from .wire import pack, unpack
 def read_packets(frames, width):
     if not isinstance(frames, list) or len(frames) > 4096:
         raise ValueError('packets must be an array of at most 4096 frames')
-    packets = {}
-    for frame in frames:
-        packet = unpack(frame, width)
-        original = packets.get(packet.key)
+    return merge_packets(unpack(frame, width) for frame in frames)
+
+
+def merge_packets(packets):
+    """Fold repeatedly delivered frames together.
+
+    A byte-identical resend under the same lease and ordinal is accepted once;
+    two different tensors claiming the same current lease and ordinal are a
+    conflict and are refused.
+    """
+    unique = {}
+    for packet in packets:
+        original = unique.get(packet.identity)
         if original is not None:
-            if original.ticket != packet.ticket or original.tokens != packet.tokens:
+            if original.tokens != packet.tokens:
                 raise ValueError(f'conflicting packet {packet.key}')
             continue
-        packets[packet.key] = packet
-    return tuple(packets[key] for key in sorted(packets))
+        unique[packet.identity] = packet
+    return tuple(unique[identity] for identity in sorted(unique))
 
 
 def frame_batches(ticket: Ticket, rows: Iterable, width: int, size: int, align: int = 1):

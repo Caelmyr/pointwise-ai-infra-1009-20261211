@@ -42,7 +42,7 @@ class TestTrainingPath(unittest.TestCase):
         before = self.call('POST', '/preview', mixed)
         after = self.call('POST', '/preview', correct)
         self.assertEqual(before['coverage']['rejected'], [
-            {'ordinal': 0, 'reason': 'ticket-mismatch', 'worker': 'cold-conveyor'},
+            {'ordinal': 0, 'reason': 'stale-lease', 'worker': 'cold-conveyor'},
         ])
         self.assertEqual(before['mass'], {'sums': [[4, 1], [0, 1]], 'tokens': 2})
         self.assertEqual(after['mass'], {'sums': [[12, 1], [0, 1]], 'tokens': 3})

@@ -43,6 +43,17 @@ class Journal:
         name, revision, weights, velocity, momentum = row
         return Head(name, revision, tuple(json.loads(weights)), tuple(json.loads(velocity)), momentum)
 
+    def install(self, after, window, evidence, request, report):
+        """Advance the head and record its step inside the caller's transaction."""
+        self.connection.execute(
+            'UPDATE heads SET revision=?, weights=?, velocity=? WHERE name=?',
+            (after.revision, json.dumps(after.weights), json.dumps(after.velocity), after.name),
+        )
+        self.connection.execute(
+            'INSERT INTO steps VALUES (?, ?, ?, ?, ?)',
+            (after.name, after.revision, window, evidence, json.dumps(report, allow_nan=False)),
+        )
+
     def save(self, head, window, evidence, report):
         self.connection.execute(
             'UPDATE heads SET revision=?, weights=?, velocity=? WHERE name=?',
@@ -52,6 +63,12 @@ class Journal:
             'INSERT INTO steps VALUES (?, ?, ?, ?, ?)',
             (head.name, head.revision, window, evidence, json.dumps(report, allow_nan=False)),
         )
+
+    def step(self, name, revision):
+        row = self.connection.execute(
+            'SELECT report FROM steps WHERE model=? AND revision=?', (name, revision),
+        ).fetchone()
+        return json.loads(row[0]) if row is not None else None
 
     def history(self, name, since, limit, window=None):
         filters = 'model=? AND revision>=?'

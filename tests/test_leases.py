@@ -31,7 +31,7 @@ class TestLeases(unittest.TestCase):
         self.assertEqual(old_frames[-1]['words'], self.frames[-1]['words'])
         report = reconcile(window, read_packets(old_frames, 2))
         self.assertEqual(report['missing'], {'cold-conveyor': [0]})
-        self.assertEqual(report['rejected'][0]['reason'], 'ticket-mismatch')
+        self.assertEqual(report['rejected'][0]['reason'], 'stale-lease')
         self.assertFalse(report['complete'])
 
     def test_complete_cover_and_order(self):
