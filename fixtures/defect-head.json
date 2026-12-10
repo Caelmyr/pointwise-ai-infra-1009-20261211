@@ -1,0 +1,8 @@
+{
+  "model": "defect-head",
+  "weights": [
+    10,
+    2
+  ],
+  "momentum": 0.5
+}

@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:21280:8080"
+    volumes:
+      - head-state:/data
+volumes:
+  head-state:

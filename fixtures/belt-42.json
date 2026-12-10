@@ -1,0 +1,22 @@
+{
+  "window": "belt-42",
+  "model": "defect-head",
+  "base": 0,
+  "width": 2,
+  "rate": 0.25,
+  "max_norm": 10.0,
+  "roster": [
+    {
+      "worker": "east-conveyor",
+      "scale": 2,
+      "revision": 2,
+      "fragments": 1
+    },
+    {
+      "worker": "cold-conveyor",
+      "scale": -1,
+      "revision": 4,
+      "fragments": 1
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "window": "belt-42",
+  "packets": [
+    {
+      "worker": "east-conveyor",
+      "revision": 2,
+      "scale": 2,
+      "ordinal": 0,
+      "slots": 4,
+      "valid": "05",
+      "words": "0800000000000000000000000000000008000000000000000000000000000000"
+    },
+    {
+      "worker": "cold-conveyor",
+      "revision": 3,
+      "scale": -1,
+      "ordinal": 0,
+      "slots": 4,
+      "valid": "01",
+      "words": "0400000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}
